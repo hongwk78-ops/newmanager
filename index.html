@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>four windows – 성공 로그(4번) + 정렬/초기화 하단 + 로그명 고정</title>
+<style>
+:root{
+  --bg:#ffffff; --panel:#f7f7f7; --text:#111827;
+  --muted:#6b7280; --border:#d1d5db;
+  --danger:#ef4444; --ok:#16a34a; --blue:#3b82f6;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial}
+
+/* 상단 탭 */
+.top{padding:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.tab{
+  border:1px solid var(--border); background:#fff; color:#111;
+  padding:10px 18px; border-radius:12px; cursor:pointer; font-size:18px
+}
+.tab.active{border:2px solid var(--blue); color:var(--blue); font-weight:700}
+#save-top{
+  padding:10px 22px; border-radius:12px; font-size:18px;
+  border:1px solid var(--ok); background:#22c55e; color:#fff; cursor:pointer
+}
+
+/* 패널 */
+.panel{display:none;background:var(--panel);border:1px solid var(--border);
+border-radius:16px;padding:16px;margin:0 14px 18px}
+.panel.active{display:block}
+h3{margin:6px 0 12px}
+hr{border:0;border-top:1px solid var(--border);margin:16px 0}
+.muted{color:var(--muted);font-size:13px}
+
+/* 설정창 레이아웃 */
+.settings-grid{
+  display:grid;gap:10px;
+  grid-template-columns:1fr 120px 120px; /* 입력, 저장, 새작업 */
+}
+.input,.select,.btn{
+  font-size:16px;padding:10px 12px;border-radius:12px;
+  border:1px solid var(--border);background:#fff
+}
+.btn{cursor:pointer}
+.btn-ok{background:#ecfdf5;color:#065f46;border-color:#10b981}
+.btn-danger{background:#fef2f2;color:#991b1b;border-color:#ef4444}
+.select{appearance:none;background:#fff}
+
+/* 2줄: 드롭다운 / 불러오기 / 삭제 */
+.row2{
+  display:grid;gap:10px;
+  grid-template-columns: 1fr 120px 120px;
+  margin-top:10px
+}
+
+/* 이름변경 */
+.row-rename{display:grid;grid-template-columns:24px 1fr;gap:10px;align-items:center;margin:6px 0}
+
+/* 목록 줄 */
+.container{padding:10px 0}
+.item{
+  padding:12px;background:#fff;border:1px solid var(--border);
+  border-radius:14px;margin-bottom:12px
+}
+
+/* 상태 박스 50% 축소 */
+.grid-line{
+  display:grid;align-items:center;gap:6px;
+  grid-template-columns:34px 70px auto 60px auto 75px 1fr;
+}
+.noidx{font-weight:800;text-align:right}
+.inp{
+  width:46px;padding:8px 6px;border:1px solid #cfcfcf;border-radius:10px;
+  text-align:center;font-size:18px;background:#fff
+}
+.memo{
+  width:100%;padding:10px 12px;border:1px solid #cfcfcf;border-radius:12px;
+  font-size:18px;background:#fff
+}
+
+.st{
+  display:inline-flex;align-items:center;gap:6px;padding:6px 8px;
+  border-radius:12px;border:2px solid #444;background:#e0e0e0
+}
+.st.none{background:#d6d6d6;border-color:#999}
+.st.succ{background:#90c5ff;border-color:#2b78ff}
+.st.fail{background:#ff9c9c;border-color:#ff4949}
+.st select{
+  appearance:none;background:transparent;border:0;font-size:16px;width:100%
+}
+.st .arr{
+  width:0;height:0;border-left:6px solid transparent;
+  border-right:6px solid transparent;border-top:7px solid #444
+}
+
+/* 10% 축소 */
+.shrink-wrap{width:100%;overflow-x:auto}
+.shrink-10{
+  transform:scale(0.9);transform-origin:top left;width:111.12%;
+}
+
+@media(max-width:420px){
+  .grid-line{grid-template-columns:30px 64px auto 52px auto 70px 1fr}
+}
+
+/* 4번창(로그) 스타일 */
+.log-top{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.log-top .btn{border:1px solid var(--border)}
+.log-section{background:#fff;border:1px solid var(--border);border-radius:14px;padding:12px;margin-bottom:12px}
+.log-title{font-weight:700;margin-bottom:8px;display:flex;gap:8px;align-items:center}
+.log-item{padding:8px 10px;border:1px solid #e5e7eb;border-radius:10px;margin-bottom:6px;background:#fafafa}
+.log-dim{color:#6b7280;font-size:13px;margin-left:6px}
+.log-actions{margin-left:auto;display:flex;gap:6px}
+</style>
+</head>
+<body>
+
+<!-- 상단 탭 -->
+<div class="top">
+  <button class="tab" data-p="settings">설정</button>
+  <button class="tab" data-p="one">1번</button>
+  <button class="tab" data-p="two">2번</button>
+  <button class="tab" data-p="three">3번</button>
+  <button class="tab" data-p="four">로그</button>
+  <button id="save-top">저장</button>
+</div>
+
+<!-- 설정 -->
+<section id="p-settings" class="panel active">
+  <h3>저장목록</h3>
+
+  <!-- 1줄: 저장 / 새작업 -->
+  <div class="settings-grid">
+    <input id="preset-title" class="input" placeholder="저장 이름 입력 (예: 작업A)">
+    <button id="btn-save" class="btn btn-ok">저장</button>
+    <button id="btn-new" class="btn">새작업</button>
+  </div>
+
+  <!-- 2줄: 드롭다운 / 불러오기 / 삭제 -->
+  <div class="row2">
+    <select id="preset-list" class="select"></select>
+    <button id="btn-load" class="btn">불러오기</button>
+    <button id="btn-del" class="btn btn-danger">삭제</button>
+  </div>
+
+  <hr>
+
+  <h3>창이름변경</h3>
+  <div class="muted">각 탭 이름을 바꿀 수 있어요. (4번은 고정: “로그”)</div>
+  <div class="row-rename"><div>1</div><input id="nm1" class="input" placeholder="현재 이름"></div>
+  <div class="row-rename"><div>2</div><input id="nm2" class="input" placeholder="현재 이름"></div>
+  <div class="row-rename"><div>3</div><input id="nm3" class="input" placeholder="현재 이름"></div>
+  <!-- 4번 이름변경 항목 제거 -->
+  <button id="btn-apply-nm" class="btn btn-ok" style="margin-top:8px">적용</button>
+</section>
+
+<!-- 1~3번 화면(입력) -->
+<section id="p-one" class="panel">
+  <div class="shrink-wrap"><div id="list-one" class="container shrink-10"></div></div>
+</section>
+
+<section id="p-two" class="panel">
+  <div class="shrink-wrap"><div id="list-two" class="container shrink-10"></div></div>
+</section>
+
+<section id="p-three" class="panel">
+  <div class="shrink-wrap"><div id="list-three" class="container shrink-10"></div></div>
+</section>
+
+<!-- 4번 화면(성공 로그 전용) -->
+<section id="p-four" class="panel">
+  <div class="log-top">
+    <button class="btn" onclick="showPanel('one')">1번창</button>
+    <button class="btn" onclick="showPanel('two')">2번창</button>
+    <button class="btn" onclick="showPanel('three')">3번창</button>
+  </div>
+
+  <div class="log-section">
+    <div class="log-title">[1번창] 성공
+      <div class="log-actions">
+        <button class="btn" onclick="sortLog('one','num')">번호 정렬</button>
+        <button class="btn" onclick="sortLog('one','date')">날짜 정렬</button>
+      </div>
+    </div>
+    <div id="log-one"></div>
+  </div>
+
+  <div class="log-section">
+    <div class="log-title">[2번창] 성공
+      <div class="log-actions">
+        <button class="btn" onclick="sortLog('two','num')">번호 정렬</button>
+        <button class="btn" onclick="sortLog('two','date')">날짜 정렬</button>
+      </div>
+    </div>
+    <div id="log-two"></div>
+  </div>
+
+  <div class="log-section">
+    <div class="log-title">[3번창] 성공
+      <div class="log-actions">
+        <button class="btn" onclick="sortLog('three','num')">번호 정렬</button>
+        <button class="btn" onclick="sortLog('three','date')">날짜 정렬</button>
+      </div>
+    </div>
+    <div id="log-three"></div>
+  </div>
+
+  <!-- 초기화 버튼을 맨 아래로 이동 -->
+  <div style="margin-top:12px; display:flex; justify-content:flex-end;">
+    <button id="btn-log-clear" class="btn btn-danger">초기화</button>
+  </div>
+</section>
+
+<script>
+const $ = s => document.querySelector(s);
+const onlyNum = s => s.replace(/\D+/g,'');
+
+/* 25칸 기본값 (빈칸 시작) */
+const makeRows = () => Array.from({length:25},()=>({no:'',rd:'',st:'none',memo:''}));
+
+let rows1 = makeRows();
+let rows2 = makeRows();
+let rows3 = makeRows();
+
+/* ─────────────────────────
+   성공 로그(4번창 전용 저장)
+   ───────────────────────── */
+const LOGKEY='memo.successlog.v2'; // 버전 업(정렬 추가)
+function loadLog(){
+  try{ return JSON.parse(localStorage.getItem(LOGKEY) || '{"one":[],"two":[],"three":[]}'); }
+  catch{ return {one:[],two:[],three:[]}; }
+}
+function saveLog(v){ localStorage.setItem(LOGKEY, JSON.stringify(v)); }
+function addSuccess(which, no, rd){
+  const log = loadLog();
+  const ts = new Date().toISOString();
+  (log[which] = log[which] || []).unshift({no, rd, ts});
+  saveLog(log);
+  renderLog();
+}
+function fmtTs(tsIso){
+  const d = new Date(tsIso);
+  const mm = String(d.getMonth()+1).padStart(2,'0');
+  const dd = String(d.getDate()).padStart(2,'0');
+  const hh = String(d.getHours()).padStart(2,'0');
+  const mi = String(d.getMinutes()).padStart(2,'0');
+  return `${mm}/${dd} ${hh}:${mi}`;
+}
+function renderLog(){
+  const log = loadLog();
+  const paint = (arr, targetId) => {
+    const box = $('#'+targetId); box.innerHTML='';
+    arr.forEach(item=>{
+      const div = document.createElement('div');
+      div.className='log-item';
+      const noStr = String(item.no||'').padStart(2,'0');
+      const rdStr = String(item.rd||'').padStart(1,'0');
+      div.textContent = `${noStr}번 ${rdStr}차`;
+      const time = document.createElement('span');
+      time.className='log-dim';
+      time.textContent = `(${fmtTs(item.ts)})`;
+      div.appendChild(time);
+      box.appendChild(div);
+    });
+  };
+  paint(log.one || [], 'log-one');
+  paint(log.two || [], 'log-two');
+  paint(log.three || [], 'log-three');
+}
+function sortLog(which, mode){
+  const log = loadLog();
+  const arr = log[which] || [];
+  if(mode==='num'){
+    arr.sort((a,b)=>{
+      const an = parseInt(String(a.no||'0').slice(0,2),10)||0;
+      const bn = parseInt(String(b.no||'0').slice(0,2),10)||0;
+      return an - bn; // 오름차순: 1이 위
+    });
+  }else if(mode==='date'){
+    arr.sort((a,b)=> new Date(b.ts) - new Date(a.ts)); // 최신순
+  }
+  log[which]=arr;
+  saveLog(log);
+  renderLog();
+}
+$('#btn-log-clear')?.addEventListener('click', ()=>{
+  if(confirm('4번창 성공 로그를 모두 삭제할까요?')){
+    saveLog({one:[],two:[],three:[]});
+    renderLog();
+    alert('성공 로그를 초기화했습니다.');
+  }
+});
+
+/* 한 줄 생성 (모든 입력칸: 숫자키보드 + 숫자만) */
+function makeItem(row, idx, which){ // which: 'one' | 'two' | 'three'
+  const wrap=document.createElement('div');wrap.className='item';
+  const line=document.createElement('div');line.className='grid-line';
+
+  const noIdx=document.createElement('div');noIdx.className='noidx';
+  noIdx.textContent=(idx+1)+'.';
+
+  /* 번호(2자리) */
+  const inpNo=document.createElement('input');
+  inpNo.className='inp';inpNo.placeholder='';
+  inpNo.inputMode='numeric';inpNo.pattern='[0-9]*';
+  inpNo.value=row.no||'';
+  inpNo.oninput=()=>{inpNo.value=onlyNum(inpNo.value).slice(0,2);row.no=inpNo.value;}
+
+  const tagB=document.createElement('span');tagB.textContent='번';
+
+  /* 차(1자리) */
+  const inpRd=document.createElement('input');
+  inpRd.className='inp';inpRd.placeholder='';
+  inpRd.inputMode='numeric';inpRd.pattern='[0-9]*';
+  inpRd.value=row.rd||'';
+  inpRd.oninput=()=>{inpRd.value=onlyNum(inpRd.value).slice(0,1);row.rd=inpRd.value;}
+
+  const tagC=document.createElement('span');tagC.textContent='차';
+
+  /* 상태 */
+  const st=document.createElement('span');st.className='st '+(row.st||'none');
+  const sel=document.createElement('select');
+  sel.innerHTML=`
+    <option value="none">안함</option>
+    <option value="succ">성공</option>
+    <option value="fail">실패</option>`;
+  sel.value=row.st||'none';
+  sel.onchange=()=>{
+    row.st=sel.value; st.className='st '+sel.value;
+    if(sel.value==='succ'){ addSuccess(which, inpNo.value, inpRd.value); }
+  };
+  const arr=document.createElement('span');arr.className='arr';
+  st.append(sel,arr);
+
+  /* 메모(숫자만) */
+  const memo=document.createElement('input');
+  memo.className='memo';memo.placeholder='';
+  memo.inputMode='numeric';memo.pattern='[0-9]*';
+  memo.value=row.memo||'';
+  memo.oninput=()=>{memo.value=onlyNum(memo.value);row.memo=memo.value;}
+
+  line.append(noIdx,inpNo,tagB,inpRd,tagC,st,memo);
+  wrap.append(line);
+  return wrap;
+}
+
+/* 렌더 */
+function renderAll(){
+  const one=$('#list-one'); one.innerHTML='';
+  rows1.forEach((r,i)=>one.append(makeItem(r,i,'one')));
+
+  const two=$('#list-two'); two.innerHTML='';
+  rows2.forEach((r,i)=>two.append(makeItem(r,i,'two')));
+
+  const three=$('#list-three'); three.innerHTML='';
+  rows3.forEach((r,i)=>three.append(makeItem(r,i,'three')));
+
+  renderLog(); // 4번 로그
+}
+
+/* 탭 */
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>showPanel(b.dataset.p));
+function showPanel(id){
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  $('#p-'+id).classList.add('active');
+  document.querySelector('.tab[data-p="'+id+'"]').classList.add('active');
+}
+
+/* 프리셋 저장/불러오기 (※ 4번 로그는 저장/불러오기 대상 아님) */
+const KEY='memo.presets.v3';
+const loadList=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch{return[]}};
+const saveList=v=>localStorage.setItem(KEY,JSON.stringify(v));
+function refreshList(){
+  const sel=$('#preset-list'); if(!sel) return;
+  sel.innerHTML='';
+  const list=loadList(); sel.append(new Option(list.length?'(선택)':'(저장 없음)',''));
+  list.forEach(p=> sel.append(new Option(p.title,p.id)));
+}
+function currentData(){ return {rows1,rows2,rows3}; } // 4번 로그 제외
+
+/* 저장 */
+$('#save-top').onclick=()=>$('#btn-save').click();
+$('#btn-save').onclick=()=>{
+  const titleInput=$('#preset-title');
+  const listSel=$('#preset-list');
+  let list=loadList();
+
+  const selId=listSel.value;
+  let saved;
+
+  if(selId){
+    list=list.map(p=>{
+      if(p.id===selId){
+        const newTitle=(titleInput.value||p.title||'이름없음').trim();
+        saved={...p,title:newTitle,data:currentData()};
+        return saved;
+      }
+      return p;
+    });
+  }else{
+    const newTitle=(titleInput.value||'이름없음').trim();
+    const found=list.find(p=>p.title===newTitle);
+    if(found){found.data=currentData();saved=found;}
+    else{
+      saved={id:'p_'+Math.random().toString(36).slice(2,9),
+             title:newTitle,data:currentData()};
+      list.unshift(saved);
+    }
+  }
+
+  saveList(list);
+  refreshList();
+  if(saved) $('#preset-list').value=saved.id;
+  alert('저장 완료');
+};
+
+/* 불러오기 */
+$('#btn-load').onclick=()=>{
+  const id=$('#preset-list').value;if(!id)return;
+  const it=loadList().find(v=>v.id===id);if(!it)return;
+
+  rows1=it.data.rows1||makeRows();
+  rows2=it.data.rows2||makeRows();
+  rows3=it.data.rows3||makeRows();
+
+  $('#preset-title').value=it.title||'';
+  renderAll();
+  alert('불러오기 완료');
+};
+
+/* 삭제 */
+$('#btn-del').onclick=()=>{
+  const id=$('#preset-list').value;if(!id)return;
+  saveList(loadList().filter(v=>v.id!==id));
+  refreshList();
+  alert('삭제 완료');
+};
+
+/* 새작업: 1~3번만 초기화(4번 로그는 그대로 유지) */
+$('#btn-new').onclick=()=>{
+  if(confirm('지우시겠습니까? 1~3번 창을 초기화합니다. (4번 로그 유지)')){
+    rows1=makeRows();rows2=makeRows();rows3=makeRows();
+    renderAll();
+    $('#preset-title').value='';
+    alert('초기화 완료');
+  }
+};
+
+/* 창 이름 변경 (4번은 고정 "로그") */
+const NKEY='memo.names.v3';
+const loadNames=()=>{try{
+  return {...{one:'1번',two:'2번',three:'3번',four:'로그'},
+          ...JSON.parse(localStorage.getItem(NKEY)||'{}')}
+}catch{return{one:'1번',two:'2번',three:'3번',four:'로그'}}};
+const saveNames=n=>localStorage.setItem(NKEY,JSON.stringify(n));
+function paintNames(n){
+  document.querySelector('.tab[data-p="one"]').textContent=n.one;
+  document.querySelector('.tab[data-p="two"]').textContent=n.two;
+  document.querySelector('.tab[data-p="three"]').textContent=n.three;
+  document.querySelector('.tab[data-p="four"]').textContent='로그'; // 고정
+}
+$('#btn-apply-nm').onclick=()=>{
+  const cur=loadNames();
+  const n={
+    one:($('#nm1').value||cur.one||'1번'),
+    two:($('#nm2').value||cur.two||'2번'),
+    three:($('#nm3').value||cur.three||'3번'),
+    four:'로그'
+  };
+  saveNames(n); paintNames(n);
+  $('#nm1').value=''; $('#nm2').value=''; $('#nm3').value='';
+  alert('적용 완료');
+};
+
+/* 초기화 */
+(function(){
+  refreshList();
+  paintNames(loadNames());
+  renderAll();
+  showPanel('settings');
+})();
+</script>
+</body>
+</html>
